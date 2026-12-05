@@ -135,7 +135,6 @@ async function doLogin(e) {
   var password = document.getElementById('loginPassword').value;
   var remember = document.getElementById('rememberMe').checked;
   var berhasil = false;
-  showLoginLoading();
 
   try {
     // Satu alamat untuk semua cluster: Master menentukan cluster pemilik akun
@@ -150,6 +149,10 @@ async function doLogin(e) {
       berhasil = true; // loading tetap tampil sampai SIMA terbuka
       saveRemembered(username, password, remember);
       setMsg('loginMsg', 'Berhasil, membuka SIMA...', 'ok');
+      // Beri waktu singkat agar pesan terbaca, baru layar loading penuh.
+      // (Hanya tampilan; kode sekali pakai berlaku 90 detik.)
+      await new Promise(function (r) { setTimeout(r, 700); });
+      showLoginLoading();
       var base = res.backendUrl;
       // Kode sekali pakai (berlaku 90 detik), BUKAN sesi/password.
       var target = base + (base.indexOf('?') === -1 ? '?' : '&') +
