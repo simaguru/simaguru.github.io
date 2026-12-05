@@ -98,11 +98,15 @@
     }
   }
 
-  // 3) Setelah login: saat berjalan sebagai aplikasi terpasang, backend dimuat
-  //    di iframe pada halaman yang sama supaya tetap layar penuh.
-  //    Di browser biasa: kembalikan false, app.js tetap pindah halaman seperti dulu.
+  // 3) Setelah login: saat berjalan sebagai aplikasi terpasang ATAU di HP/layar
+  //    sentuh, backend dimuat di iframe pada halaman yang sama supaya tetap
+  //    layar penuh dan tidak ikut memakai akun Google browser.
+  //    Di browser laptop/desktop: kembalikan false, app.js tetap pindah halaman.
   function bukaBackend(url) {
-    if (!isStandalone()) return false;
+    var ua = navigator.userAgent || '';
+    var layarSentuh = /android|iphone|ipad|ipod|mobile/i.test(ua) ||
+      (window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
+    if (!isStandalone() && !layarSentuh) return false;
 
     var kanvas = document.querySelector('.canvas');
     var frame = document.createElement('iframe');
