@@ -118,6 +118,9 @@
   // otomatis (sesi server hampir pasti sudah habis) -> tampil halaman login.
   var JEDA_PULIH_MS = 15 * 60 * 1000;
   var detakTimer = null;
+  // true setelah SIMA memberi tahu pengguna keluar: cegah penyimpanan ulang alamat
+  // cluster (mis. oleh 'pagehide' saat halaman dimuat ulang) yang membuat berputar.
+  var sedangKeluar = false;
 
   function bersihkanAlamat(url) {
     try {
@@ -133,6 +136,7 @@
   }
 
   function catatAktif(url) {
+    if (sedangKeluar) return;
     try {
       var bersih = bersihkanAlamat(url);
       if (!bersih) return;
@@ -219,7 +223,10 @@
     if (e.source !== frame.contentWindow && !/^https:\/\/[a-z0-9.-]*(script\.google\.com|googleusercontent\.com)$/i.test(e.origin)) return;
     // Keluar/sesi habis: lupakan SIMA yang terbuka SEBELUM memuat ulang,
     // kalau tidak halaman ini akan membukanya lagi (berputar).
+    sedangKeluar = true;
+    if (detakTimer) { clearInterval(detakTimer); detakTimer = null; }
     hapusAktif();
+    try { frame.parentNode.removeChild(frame); } catch (err) { /* abaikan */ }
     location.reload();
   });
 

@@ -25,3 +25,14 @@ Saat cluster bertambah, halaman ini TIDAK perlu diubah.
 - Keluar atau sesi habis: SIMA mengirim `SIMA_LOGOUT`, ingatan dihapus, halaman login tampil.
 - Bila halaman ini terakhir hidup > 15 menit lalu (`JEDA_PULIH_MS` di `pwa.js`), tidak dipulihkan.
 - Berubah: `pwa.js`, `app.js`, `sw.js` (cache v5), `PETUNJUK.md`. Tidak perlu mengubah Master/SIMA.
+
+## Perbaikan: logout aplikasi terinstal kembali ke halaman login GitHub (versi 8)
+- Masalah: setelah logout/sesi habis, aplikasi terinstal menampilkan halaman login cluster
+  (bukan halaman login GitHub), sehingga akun cluster lain ditolak ("bukan milik lembaga
+  pada server ini"). Setelah SIMA diperbaiki, sempat berputar di layar loading karena
+  alamat cluster tersimpan ulang saat halaman dimuat ulang.
+- Perbaikan: `pwa.js` tidak menyimpan alamat cluster lagi setelah ada perintah keluar,
+  menghentikan timer, dan melepas iframe sebelum memuat ulang. `sw.js` cache naik ke v6.
+- Berubah di GitHub: `pwa.js`, `sw.js`, `PETUNJUK.md`.
+- Wajib juga memasang `Auth.html` dan `Core.html` baru (folder Master_SIMA) di SEMUA cluster,
+  lalu deploy versi baru.
