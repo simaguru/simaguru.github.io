@@ -175,10 +175,64 @@
     });
   }
 
+  // ---- Cadangan: bila iframe SIMA tidak bisa dibuka (mis. Google menolak ----
+  // ---- karena akun Google di HP tidak cocok), buka SIMA sebagai halaman ----
+  // ---- penuh. SIMA mengirim 'SIMA_SIAP' begitu halamannya benar-benar  ----
+  // ---- termuat; halaman galat Google tidak pernah mengirimnya.         ----
+  var KUNCI_GAGAL = 'sima_iframe_gagal_v1';
+  // Berapa lama menunggu 'SIMA_SIAP' sebelum beralih ke halaman penuh.
+  // (Cold start Apps Script biasanya 3-8 detik.)
+  var TUNGGU_SIAP_MS = 15000;
+  // Alamat yang pernah gagal di iframe langsung dibuka sebagai halaman
+  // penuh (tanpa menunggu lagi) selama ini, lalu dicoba iframe lagi.
+  var INGAT_GAGAL_MS = 3 * 24 * 60 * 60 * 1000;
+  var siapCallback = null;
+
+  function bacaGagal() {
+    try {
+      var peta = JSON.parse(localStorage.getItem(KUNCI_GAGAL) || '{}');
+      return (peta && typeof peta === 'object') ? peta : {};
+    } catch (e) {
+      return {};
+    }
+  }
+
+  function pernahGagal(dasar) {
+    if (!dasar) return false;
+    var t = Number(bacaGagal()[dasar]);
+    return isFinite(t) && t > 0 && (Date.now() - t) < INGAT_GAGAL_MS;
+  }
+
+  function tandaiGagal(dasar) {
+    if (!dasar) return;
+    try {
+      var peta = bacaGagal();
+      peta[dasar] = Date.now();
+      localStorage.setItem(KUNCI_GAGAL, JSON.stringify(peta));
+    } catch (e) { /* abaikan */ }
+  }
+
+  function lupakanGagal(dasar) {
+    if (!dasar) return;
+    try {
+      var peta = bacaGagal();
+      if (peta[dasar]) {
+        delete peta[dasar];
+        localStorage.setItem(KUNCI_GAGAL, JSON.stringify(peta));
+      }
+    } catch (e) { /* abaikan */ }
+  }
+
   function bukaBackend(url) {
     if (!modeIframe()) return false;
 
+    var dasar = bersihkanAlamat(url);
     catatAktif(url);
+
+    // Cluster ini pernah gagal di iframe pada perangkat ini: langsung
+    // halaman penuh (app.js yang berpindah halaman bila kita kembalikan false).
+    if (pernahGagal(dasar)) return false;
+
     mulaiDetak(url);
 
     var kanvas = document.querySelector('.canvas');
@@ -191,9 +245,15 @@
     document.body.classList.add('overlayOpen');
 
     var sudahTampil = false;
+    var penjagaTimer = null;
+
+    // SIMA melapor siap -> tampilkan iframe.
     var tampil = function () {
       if (sudahTampil) return;
       sudahTampil = true;
+      if (penjagaTimer) clearTimeout(penjagaTimer);
+      siapCallback = null;
+      lupakanGagal(dasar);
       frame.style.visibility = 'visible';
       if (kanvas) kanvas.style.display = 'none';
       // Serahkan ke layar loading di dalam SIMA (tampilannya sama).
@@ -201,8 +261,20 @@
         if (typeof window.hideLoginLoading === 'function') window.hideLoginLoading();
       }, 1000);
     };
-    frame.addEventListener('load', tampil);
-    setTimeout(tampil, 8000); // cadangan bila event load tidak terpicu
+    siapCallback = tampil;
+
+    // Tidak ada sinyal siap -> iframe tidak bisa dipakai di perangkat ini.
+    // Buang iframe, ingat kegagalannya, buka SIMA sebagai halaman penuh.
+    // (Kode login sekali pakai di URL belum terpakai: halaman galat Google
+    // tidak menjalankan SIMA, dan masih berlaku 90 detik.)
+    penjagaTimer = setTimeout(function () {
+      if (sudahTampil) return;
+      siapCallback = null;
+      tandaiGagal(dasar);
+      try { frame.remove(); } catch (e) { /* abaikan */ }
+      document.body.classList.remove('overlayOpen');
+      window.location.href = url;
+    }, TUNGGU_SIAP_MS);
 
     frame.src = url;
     document.body.appendChild(frame);
@@ -212,11 +284,16 @@
   // SIMA (di iframe) memberi tahu saat pengguna keluar: tutup iframe dan
   // tampilkan lagi halaman login ini.
   window.addEventListener('message', function (e) {
-    if (!e || !e.data || e.data.type !== 'SIMA_LOGOUT') return;
+    if (!e || !e.data) return;
+    if (e.data.type !== 'SIMA_LOGOUT' && e.data.type !== 'SIMA_SIAP') return;
     var frame = document.getElementById('sima-frame');
     if (!frame) return;
     // Hanya terima dari iframe SIMA milik halaman ini.
     if (e.source !== frame.contentWindow && !/^https:\/\/[a-z0-9.-]*(script\.google\.com|googleusercontent\.com)$/i.test(e.origin)) return;
+    if (e.data.type === 'SIMA_SIAP') {
+      if (siapCallback) siapCallback();
+      return;
+    }
     // Keluar/sesi habis: lupakan SIMA yang terbuka SEBELUM memuat ulang,
     // kalau tidak halaman ini akan membukanya lagi (berputar).
     hapusAktif();
@@ -232,7 +309,11 @@
     if (document.getElementById('sima-frame')) return false;
     var url = bacaAktif();
     if (!url) return false;
-    return bukaBackend(url);
+    if (bukaBackend(url)) return true;
+    // Iframe tidak dipakai untuk cluster ini: buka sebagai halaman penuh
+    // (SIMA memakai sesinya sendiri di sana).
+    window.location.href = url;
+    return true;
   }
 
   window.SIMA_PWA = {
