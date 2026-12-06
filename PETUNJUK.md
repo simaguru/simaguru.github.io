@@ -16,3 +16,12 @@ Saat cluster bertambah, halaman ini TIDAK perlu diubah.
 2. Di GitHub: Add file > Upload files, seret file di dalam folder `frontend_github`
    (berubah: `app.js`, `config.js`, `index.html`, `PETUNJUK.md`).
 3. Tunggu 1-2 menit, buka situs, tekan Ctrl+Shift+R.
+
+## Perbaikan: F5 / buka ulang aplikasi tidak lagi keluar (versi 6)
+- Masalah: di aplikasi terpasang, SIMA dibuka di iframe. Saat F5, iframe hilang dan
+  halaman login tampil lagi (sesi di server sebenarnya masih ada).
+- Perbaikan: `pwa.js` mengingat alamat cluster (TANPA token/password/kode login) dan
+  membukanya lagi saat halaman dimuat ulang. Sesi tetap diperiksa server (checkSession).
+- Keluar atau sesi habis: SIMA mengirim `SIMA_LOGOUT`, ingatan dihapus, halaman login tampil.
+- Bila halaman ini terakhir hidup > 15 menit lalu (`JEDA_PULIH_MS` di `pwa.js`), tidak dipulihkan.
+- Berubah: `pwa.js`, `app.js`, `sw.js` (cache v5), `PETUNJUK.md`. Tidak perlu mengubah Master/SIMA.

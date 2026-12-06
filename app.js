@@ -125,6 +125,19 @@ function hideLoginLoading() {
   if (el) el.remove();
 }
 
+// --- Pulihkan SIMA setelah F5 / aplikasi dibuka ulang ---
+// Aplikasi terpasang memuat SIMA di iframe. Saat halaman ini dimuat ulang,
+// iframe ikut hilang; pwa.js menyimpan alamat cluster (tanpa token) sehingga
+// SIMA dibuka lagi dan memakai sesinya sendiri. Layar loading ditampilkan
+// supaya halaman login tidak sempat berkedip.
+document.addEventListener('DOMContentLoaded', function () {
+  try {
+    if (window.SIMA_PWA && window.SIMA_PWA.pulihBackend && window.SIMA_PWA.pulihBackend()) {
+      showLoginLoading();
+    }
+  } catch (e) { /* gagal memulihkan: tampilkan halaman login seperti biasa */ }
+});
+
 async function doLogin(e) {
   e.preventDefault();
   var btn = document.getElementById('loginBtn');

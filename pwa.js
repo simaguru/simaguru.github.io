@@ -102,11 +102,84 @@
   //    sentuh, backend dimuat di iframe pada halaman yang sama supaya tetap
   //    layar penuh dan tidak ikut memakai akun Google browser.
   //    Di browser laptop/desktop: kembalikan false, app.js tetap pindah halaman.
-  function bukaBackend(url) {
+  function modeIframe() {
     var ua = navigator.userAgent || '';
     var layarSentuh = /android|iphone|ipad|ipod|mobile/i.test(ua) ||
       (window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
-    if (!isStandalone() && !layarSentuh) return false;
+    return isStandalone() || layarSentuh;
+  }
+
+  // ---- Ingat SIMA yang sedang terbuka (agar F5 / buka ulang tidak keluar) ----
+  // Yang disimpan HANYA alamat /exec cluster + waktu terakhir halaman ini
+  // hidup. TIDAK ada token, password, atau kode login: sesi tetap berada di
+  // dalam SIMA sendiri dan divalidasi server lewat checkSession().
+  var KUNCI_AKTIF = 'sima_backend_aktif_v1';
+  // Bila halaman ini terakhir hidup lebih lama dari ini, jangan dipulihkan
+  // otomatis (sesi server hampir pasti sudah habis) -> tampil halaman login.
+  var JEDA_PULIH_MS = 15 * 60 * 1000;
+  var detakTimer = null;
+
+  function bersihkanAlamat(url) {
+    try {
+      var u = new URL(url);
+      u.searchParams.delete('h'); // kode sekali pakai: jangan disimpan
+      u.searchParams.delete('r');
+      u.hash = '';
+      var hasil = u.toString();
+      return /^https:\/\/script\.google\.com\/.+\/exec$/.test(hasil) ? hasil : '';
+    } catch (e) {
+      return '';
+    }
+  }
+
+  function catatAktif(url) {
+    try {
+      var bersih = bersihkanAlamat(url);
+      if (!bersih) return;
+      localStorage.setItem(KUNCI_AKTIF, JSON.stringify({ url: bersih, t: Date.now() }));
+    } catch (e) { /* penyimpanan tidak tersedia: abaikan */ }
+  }
+
+  function hapusAktif() {
+    try { localStorage.removeItem(KUNCI_AKTIF); } catch (e) { /* abaikan */ }
+  }
+
+  function bacaAktif() {
+    try {
+      var raw = localStorage.getItem(KUNCI_AKTIF);
+      if (!raw) return null;
+      var data = JSON.parse(raw);
+      var bersih = bersihkanAlamat(data && data.url);
+      var t = Number(data && data.t);
+      if (!bersih || !isFinite(t)) { hapusAktif(); return null; }
+      if (Date.now() - t > JEDA_PULIH_MS) { hapusAktif(); return null; }
+      return bersih;
+    } catch (e) {
+      hapusAktif();
+      return null;
+    }
+  }
+
+  // Perbarui "waktu terakhir hidup" selama iframe SIMA terbuka.
+  function mulaiDetak(url) {
+    if (detakTimer) return;
+    var bersih = bersihkanAlamat(url);
+    if (!bersih) return;
+    var tandai = function () {
+      if (document.getElementById('sima-frame')) catatAktif(bersih);
+    };
+    detakTimer = setInterval(tandai, 15000);
+    window.addEventListener('pagehide', tandai);
+    document.addEventListener('visibilitychange', function () {
+      if (document.visibilityState === 'hidden') tandai();
+    });
+  }
+
+  function bukaBackend(url) {
+    if (!modeIframe()) return false;
+
+    catatAktif(url);
+    mulaiDetak(url);
 
     var kanvas = document.querySelector('.canvas');
     var frame = document.createElement('iframe');
@@ -144,8 +217,28 @@
     if (!frame) return;
     // Hanya terima dari iframe SIMA milik halaman ini.
     if (e.source !== frame.contentWindow && !/^https:\/\/[a-z0-9.-]*(script\.google\.com|googleusercontent\.com)$/i.test(e.origin)) return;
+    // Keluar/sesi habis: lupakan SIMA yang terbuka SEBELUM memuat ulang,
+    // kalau tidak halaman ini akan membukanya lagi (berputar).
+    hapusAktif();
     location.reload();
   });
 
-  window.SIMA_PWA = { isStandalone: isStandalone, bukaBackend: bukaBackend };
+  // Dipanggil saat halaman ini dimuat ulang (F5 / aplikasi dibuka lagi):
+  // bila SIMA sebelumnya terbuka dan belum keluar, buka kembali alamat
+  // cluster yang sama. SIMA lalu memeriksa sesinya sendiri (checkSession);
+  // sesi tidak sah -> SIMA yang menanganinya seperti biasa.
+  function pulihBackend() {
+    if (!modeIframe()) return false;
+    if (document.getElementById('sima-frame')) return false;
+    var url = bacaAktif();
+    if (!url) return false;
+    return bukaBackend(url);
+  }
+
+  window.SIMA_PWA = {
+    isStandalone: isStandalone,
+    bukaBackend: bukaBackend,
+    pulihBackend: pulihBackend,
+    lupakanBackend: hapusAktif
+  };
 })();
