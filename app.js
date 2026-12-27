@@ -142,7 +142,7 @@ async function doLogin(e) {
   e.preventDefault();
   var btn = document.getElementById('loginBtn');
   setMsg('loginMsg', '');
-  btn.disabled = true; btn.textContent = 'Memeriksa...';
+  btn.disabled = true; btn.innerHTML = '<span class="btnSpin"></span>Memeriksa...';
 
   var username = document.getElementById('loginUsername').value.trim();
   var password = document.getElementById('loginPassword').value;
@@ -300,8 +300,8 @@ function closeForgot() {
 
 function humanizeError(code) {
   var map = {
-    TENANT_NOT_FOUND: 'Username tidak ditemukan',
-    PASSWORD_SALAH: 'Password salah',
+    TENANT_NOT_FOUND: 'Username atau password salah',
+    PASSWORD_SALAH: 'Username atau password salah',
     TENANT_NOT_ACTIVE: 'Akun belum aktif / masih menunggu persetujuan Superadmin',
     CLUSTER_NOT_FOUND: 'Cluster tenant tidak ditemukan, hubungi Superadmin',
     CLUSTER_NOT_AVAILABLE: 'Server sedang tidak tersedia, coba lagi nanti',
