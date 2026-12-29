@@ -4,7 +4,7 @@
 // Strategi: jaringan dulu, cache hanya cadangan. Jadi perubahan file
 // (misalnya config.js) langsung terlihat, tidak tertahan cache lama.
 
-const CACHE = 'sima-shell-v7';
+const CACHE = 'sima-shell-v8';
 const SHELL = [
   './',
   './index.html',
@@ -12,6 +12,7 @@ const SHELL = [
   './pwa.css',
   './config.js',
   './app.js',
+  './lupa.js',
   './pwa.js',
   './manifest.json',
   './icons/icon-192.png',

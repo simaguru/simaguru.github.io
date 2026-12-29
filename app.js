@@ -238,70 +238,12 @@ async function doRegister(e) {
   return false;
 }
 
-// --- Lupa Password Admin Lembaga ---
-// Halaman reset milik SIMA (kirim tautan reset ke email lembaga). Master
-// menentukan cluster admin lembaga dari username, lalu halamannya dibuka di
-// lapisan layar penuh dengan tombol Kembali, supaya tidak keluar dari aplikasi.
-async function openForgot() {
-  var username = document.getElementById('loginUsername').value.trim();
-  if (!username) {
-    setMsg('loginMsg', 'Isi kolom Username dengan username admin lembaga, lalu klik \u201CLupa Password\u201D lagi.', 'err');
-    return;
-  }
-  setMsg('loginMsg', 'Membuka halaman reset password...', 'ok');
-  var res;
-  try {
-    res = await callMaster('forgotTarget', { username: username });
-  } catch (err) {
-    setMsg('loginMsg', 'Tidak dapat menghubungi server: ' + err.message, 'err');
-    return;
-  }
-  if (!res.ok || !res.url) {
-    setMsg('loginMsg', humanizeError(res.message), 'err');
-    return;
-  }
-  setMsg('loginMsg', '');
-  showForgotOverlay(res.url);
-}
-
-function showForgotOverlay(url) {
-  var overlay = document.createElement('div');
-  overlay.className = 'overlay';
-  overlay.id = 'forgotOverlay';
-
-  var bar = document.createElement('div');
-  bar.className = 'overlayBar';
-
-  var back = document.createElement('button');
-  back.type = 'button';
-  back.textContent = '\u2190 Kembali ke login';
-  back.addEventListener('click', closeForgot);
-
-  var ext = document.createElement('a');
-  ext.href = url; ext.target = '_blank'; ext.rel = 'noopener';
-  ext.textContent = 'Buka di tab baru';
-
-  bar.appendChild(back); bar.appendChild(ext);
-
-  var frame = document.createElement('iframe');
-  frame.title = 'Lupa Password';
-  frame.src = url;
-
-  overlay.appendChild(bar); overlay.appendChild(frame);
-  document.body.appendChild(overlay);
-  document.body.classList.add('overlayOpen');
-}
-
-function closeForgot() {
-  var el = document.getElementById('forgotOverlay');
-  if (el) el.remove();
-  document.body.classList.remove('overlayOpen');
-}
+// --- Lupa Password Admin Lembaga: lihat lupa.js ---
 
 function humanizeError(code) {
   var map = {
-    TENANT_NOT_FOUND: 'Username atau password salah',
-    PASSWORD_SALAH: 'Username atau password salah',
+    TENANT_NOT_FOUND: 'Username atau password salah.',
+    PASSWORD_SALAH: 'Username atau password salah.',
     TENANT_NOT_ACTIVE: 'Akun belum aktif / masih menunggu persetujuan Superadmin',
     CLUSTER_NOT_FOUND: 'Cluster tenant tidak ditemukan, hubungi Superadmin',
     CLUSTER_NOT_AVAILABLE: 'Server sedang tidak tersedia, coba lagi nanti',
