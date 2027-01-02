@@ -140,6 +140,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
 async function doLogin(e) {
   e.preventDefault();
+  var waktuKlik = Date.now(); // pencatat waktu (cluster demo)
   var btn = document.getElementById('loginBtn');
   setMsg('loginMsg', '');
   btn.disabled = true; btn.innerHTML = '<span class="btnSpin"></span>Memeriksa...';
@@ -170,6 +171,7 @@ async function doLogin(e) {
       // Kode sekali pakai (berlaku 90 detik), BUKAN sesi/password.
       var target = base + (base.indexOf('?') === -1 ? '?' : '&') +
         'h=' + encodeURIComponent(res.handoff) +
+        '&pw_t=' + waktuKlik +
         // Alamat halaman login ini, supaya SIMA bisa kembali ke sini saat keluar.
         '&r=' + encodeURIComponent(location.origin + location.pathname);
       // Aplikasi terpasang: SIMA dimuat di iframe (lihat pwa.js).
